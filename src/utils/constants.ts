@@ -30,7 +30,7 @@ export const LANGUAGE_COLORS: Record<string, string> = {
   SCSS: '#c6538c',
   Vue: '#41b883',
   Svelte: '#ff3e00',
-  Jupyter: '#DA5B0B',
+  'Jupyter Notebook': '#DA5B0B',
   Dockerfile: '#384d54',
   Makefile: '#427819',
   default: '#8b8b8b',
@@ -40,17 +40,17 @@ export const CHART_COLORS = [
   '#6366f1', '#8b5cf6', '#a855f7', '#d946ef',
   '#ec4899', '#f43f5e', '#ef4444', '#f97316',
   '#eab308', '#84cc16', '#22c55e', '#14b8a6',
-  '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1',
+  '#06b6d4', '#0ea5e9', '#3b82f6',
 ];
 
 export const SCORE_WEIGHTS = {
-  stars: 0.25,
-  followers: 0.15,
-  contributions: 0.25,
-  repos: 0.1,
+  code: 0.25,
+  community: 0.15,
+  consistency: 0.25,
   diversity: 0.1,
-  consistency: 0.15,
-};
+  impact: 0.15,
+  growth: 0.1,
+} as const;
 
 export const BADGE_DEFINITIONS = [
   { id: 'star-collector', name: 'Star Collector', description: 'Earned 100+ total stars', threshold: 100, metric: 'totalStars' as const, icon: '⭐' },

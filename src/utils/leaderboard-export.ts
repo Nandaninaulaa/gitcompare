@@ -13,9 +13,16 @@ const CSV_HEADERS = [
   'addedAt',
 ] as const;
 
-/** Quote a CSV field when it contains a comma, quote, or line break (RFC 4180). */
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+/**
+ * Guard string values against spreadsheet formula injection and quote a CSV
+ * field when it contains a comma, quote, or line break (RFC 4180).
+ */
 export function escapeCsvField(value: string | number): string {
-  const text = String(value);
+  const raw = String(value);
+  const text =
+    typeof value === 'string' && FORMULA_PREFIX_RE.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }
@@ -49,9 +56,12 @@ export function downloadTextFile(filename: string, content: string, mimeType: st
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 export function leaderboardExportFilename(extension: 'csv' | 'json'): string {

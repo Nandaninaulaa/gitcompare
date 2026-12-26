@@ -1,11 +1,10 @@
-﻿import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getCachedProfile,
   getProfileCacheKey,
   setCachedProfile,
-} from './profile-cache.ts';
+} from './profile-cache';
 
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.UPSTASH_REDIS_REST_URL;
@@ -13,6 +12,7 @@ const originalToken = process.env.UPSTASH_REDIS_REST_TOKEN;
 const originalGitHubToken = process.env.GITHUB_TOKEN;
 
 afterEach(() => {
+    vi.restoreAllMocks();
   globalThis.fetch = originalFetch;
 
   if (originalUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
@@ -29,18 +29,16 @@ describe('profile cache', () => {
   it('creates normalized, versioned cache keys', () => {
     delete process.env.GITHUB_TOKEN;
 
-    assert.equal(
-      getProfileCacheKey('  DivyaDev  '),
-      'gitcompare:profile:v1:anonymous:divyadev'
+    expect(getProfileCacheKey('  DivyaDev  ')).toBe(
+      'gitcompare:profile:v2:anonymous:divyadev'
     );
   });
 
   it('uses a separate key scope when GitHub token is configured', () => {
     process.env.GITHUB_TOKEN = 'test-token';
 
-    assert.equal(
-      getProfileCacheKey('DivyaDev'),
-      'gitcompare:profile:v1:authenticated:divyadev'
+    expect(getProfileCacheKey('DivyaDev')).toBe(
+      'gitcompare:profile:v2:authenticated:divyadev'
     );
   });
 
@@ -48,7 +46,7 @@ describe('profile cache', () => {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
 
-    assert.equal(await getCachedProfile('test-key'), null);
+    expect(await getCachedProfile('test-key')).toBeNull();
   });
 
   it('reads and parses a cached profile', async () => {
@@ -58,15 +56,18 @@ describe('profile cache', () => {
     const profile = { username: 'divya', score: 100 };
 
     globalThis.fetch = async (url, options) => {
-      assert.equal(url, 'https://redis.example.com');
-      assert.equal(options.method, 'POST');
-      assert.equal(options.headers.Authorization, 'Bearer test-token');
-      assert.deepEqual(JSON.parse(options.body), ['GET', 'test-key']);
+      expect(url).toBe('https://redis.example.com');
+      expect(options?.method).toBe('POST');
+      expect(options?.headers).toEqual({
+        Authorization: 'Bearer test-token',
+        'Content-Type': 'application/json',
+      });
+      expect(JSON.parse(String(options?.body))).toEqual(['GET', 'test-key']);
 
       return Response.json({ result: JSON.stringify(profile) });
     };
 
-    assert.deepEqual(await getCachedProfile('test-key'), profile);
+    expect(await getCachedProfile('test-key')).toEqual(profile);
   });
 
   it('returns null when cached JSON is invalid', async () => {
@@ -75,7 +76,7 @@ describe('profile cache', () => {
 
     globalThis.fetch = async () => Response.json({ result: 'invalid-json' });
 
-    assert.equal(await getCachedProfile('test-key'), null);
+    expect(await getCachedProfile('test-key')).toBeNull();
   });
 
   it('stores profiles with a five-minute TTL', async () => {
@@ -84,8 +85,8 @@ describe('profile cache', () => {
 
     const profile = { username: 'divya' };
 
-    globalThis.fetch = async (url, options) => {
-      assert.deepEqual(JSON.parse(options.body), [
+    globalThis.fetch = async (_url, options) => {
+      expect(JSON.parse(String(options?.body))).toEqual([
         'SET',
         'test-key',
         JSON.stringify(profile),
@@ -96,7 +97,7 @@ describe('profile cache', () => {
       return Response.json({ result: 'OK' });
     };
 
-    await assert.doesNotReject(setCachedProfile('test-key', profile));
+    await expect(setCachedProfile('test-key', profile)).resolves.toBeUndefined();
   });
 
   it('does not throw when Redis is unavailable', async () => {
@@ -107,9 +108,35 @@ describe('profile cache', () => {
       throw new Error('Redis unavailable');
     };
 
-    assert.equal(await getCachedProfile('test-key'), null);
-    await assert.doesNotReject(
+    expect(await getCachedProfile('test-key')).toBeNull();
+    await expect(
       setCachedProfile('test-key', { username: 'divya' })
-    );
+    ).resolves.toBeUndefined();
+  });
+
+  it('returns null when Redis responds with a JSON null body', async () => {
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    globalThis.fetch = async () => Response.json(null);
+
+    expect(await getCachedProfile('test-key')).toBeNull();
+  });
+
+  it('passes an abort signal and falls back to null on timeout', async () => {
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    globalThis.fetch = async (_url, options) => {
+      expect(options?.signal).toBeInstanceOf(AbortSignal);
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    };
+
+    expect(await getCachedProfile('test-key')).toBeNull();
+    await expect(
+      setCachedProfile('test-key', { username: 'divya' })
+    ).resolves.toBeUndefined();
   });
 });

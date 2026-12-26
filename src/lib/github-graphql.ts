@@ -51,26 +51,13 @@ query($userName: String!) {
     bio
     followers { totalCount }
     following { totalCount }
-    repositories(first: 100, orderBy: {field: STARGAZERS, direction: DESC}, ownerAffiliations: OWNER) {
-      totalCount
-      nodes {
-        name
-        description
-        stargazerCount
-        forkCount
-        primaryLanguage {
-          name
-          color
-        }
-        url
-      }
-    }
     contributionsCollection {
       totalCommitContributions
       totalPullRequestContributions
       totalIssueContributions
       totalRepositoryContributions
       contributionCalendar {
+        colors
         totalContributions
         weeks {
           contributionDays {
@@ -96,14 +83,20 @@ export async function getUserContributions(username: string): Promise<GraphQLUse
   return data.user;
 }
 
+function contributionDaysChronological(contributions: ContributionsCollection) {
+  return contributions.contributionCalendar.weeks
+    .flatMap((week) => week.contributionDays)
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Current active streak, counting back from the latest day. A trailing zero (today still empty) does not break the streak. */
 export function calculateContributionStreak(contributions: ContributionsCollection): number {
-  const allDays = contributions.contributionCalendar.weeks
-    .flatMap(w => w.contributionDays)
-    .reverse();
-  
+  const allDays = contributionDaysChronological(contributions).reverse();
+
   let streak = 0;
   let foundFirstContribution = false;
-  
+
   for (const day of allDays) {
     if (day.contributionCount > 0) {
       streak++;
@@ -112,6 +105,27 @@ export function calculateContributionStreak(contributions: ContributionsCollecti
       break;
     }
   }
-  
+
   return streak;
+}
+
+/** Longest consecutive run of days with at least one contribution in the calendar. */
+export function calculateLongestStreak(contributions: ContributionsCollection): number {
+  const allDays = contributionDaysChronological(contributions);
+
+  let longest = 0;
+  let current = 0;
+
+  for (const day of allDays) {
+    if (day.contributionCount > 0) {
+      current++;
+      if (current > longest) {
+        longest = current;
+      }
+    } else {
+      current = 0;
+    }
+  }
+
+  return longest;
 }

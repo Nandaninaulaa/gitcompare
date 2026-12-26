@@ -68,46 +68,60 @@ export function createLeaderboardEntry(profile: UserProfile): LeaderboardEntry {
 
 const LEADERBOARD_KEY = 'gitcompare_leaderboard';
 
+function isLeaderboardEntry(value: unknown): value is LeaderboardEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  const entry = value as Partial<LeaderboardEntry>;
+  return typeof entry.username === 'string'
+    && entry.username.trim().length > 0
+    && typeof entry.avatarUrl === 'string'
+    && typeof entry.addedAt === 'string'
+    && [entry.score, entry.stars, entry.followers, entry.repos, entry.contributions]
+      .every((number) => typeof number === 'number' && Number.isFinite(number));
+}
+
 export function getLeaderboard(): LeaderboardEntry[] {
   if (typeof window === 'undefined') return [];
   try {
     const data = localStorage.getItem(LEADERBOARD_KEY);
-    return data ? JSON.parse(data) : [];
+    const parsed: unknown = data ? JSON.parse(data) : [];
+    return Array.isArray(parsed) ? parsed.filter(isLeaderboardEntry) : [];
   } catch {
     return [];
   }
 }
 
+function saveLeaderboard(entries: LeaderboardEntry[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(entries));
+  } catch {
+    // Persistence can be unavailable or exceed quota; the caller still gets the new list.
+  }
+}
+
 export function addToLeaderboard(entry: LeaderboardEntry): LeaderboardEntry[] {
-  const current = getLeaderboard();
-  const existingIndex = current.findIndex(e => e.username === entry.username);
-  
-  if (existingIndex >= 0) {
-    current[existingIndex] = entry;
-  } else {
-    current.push(entry);
-  }
-  
+  const username = entry.username.toLowerCase();
+  const current = getLeaderboard().filter(e => e.username.toLowerCase() !== username);
+  current.push(entry);
   const sorted = current.sort((a, b) => b.score - a.score);
-  
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(sorted));
-  }
-  
+  saveLeaderboard(sorted);
   return sorted;
 }
 
 export function removeFromLeaderboard(username: string): LeaderboardEntry[] {
-  const current = getLeaderboard().filter(e => e.username !== username);
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(current));
-  }
+  const target = username.toLowerCase();
+  const current = getLeaderboard().filter(e => e.username.toLowerCase() !== target);
+  saveLeaderboard(current);
   return current;
 }
 
 export function clearLeaderboard(): LeaderboardEntry[] {
   if (typeof window !== 'undefined') {
-    localStorage.removeItem(LEADERBOARD_KEY);
+    try {
+      localStorage.removeItem(LEADERBOARD_KEY);
+    } catch {
+      // Storage can be blocked; clearing the current view should still be safe.
+    }
   }
   return [];
 }

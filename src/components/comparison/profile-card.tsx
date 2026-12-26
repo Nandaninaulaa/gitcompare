@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { MapPin, Briefcase, Calendar, Users, FolderGit, Terminal } from 'lucide-react';
+import { MapPin, Briefcase, Calendar } from 'lucide-react';
 import { UserProfile } from '@/types/comparison';
 import { formatDate } from '@/utils/format';
 
@@ -10,9 +10,10 @@ interface ProfileCardProps {
 
 export function ProfileCard({ profile, position }: ProfileCardProps) {
   const { user, stats } = profile;
+  const bio = user.bio?.trim();
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-card/40 backdrop-blur-md p-6 transition-all duration-300 hover:border-white/20">
+    <div className="relative overflow-hidden rounded-2xl border border-border dark:border-white/10 bg-card/40 backdrop-blur-md p-6 transition-all duration-300 hover:border-slate-300 dark:hover:border-white/20">
       {/* Dynamic background glow */}
       <div className={`absolute -top-10 ${position === 'left' ? '-left-10' : '-right-10'} -z-10 h-32 w-32 rounded-full bg-indigo-500/10 blur-xl`} />
 
@@ -29,13 +30,16 @@ export function ProfileCard({ profile, position }: ProfileCardProps) {
         <div className="text-center sm:text-left flex-1 min-w-0">
           <h2 className="text-xl font-bold truncate">{user.name || user.login}</h2>
           <p className="text-sm text-indigo-400 font-semibold mb-2">@{user.login}</p>
-          {user.bio && (
-            <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">{user.bio}</p>
-          )}
+          <p
+            className="line-clamp-3 text-sm leading-relaxed text-muted-foreground wrap-anywhere md:min-h-[3lh]"
+            title={bio || undefined}
+          >
+            {bio || 'No bio provided'}
+          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-4 border-t border-b border-white/5 py-4 mb-6">
+      <div className="grid grid-cols-3 gap-4 border-t border-b border-border/60 dark:border-white/5 py-4 mb-6">
         <div className="text-center">
           <p className="text-lg font-bold text-foreground">{user.followers}</p>
           <p className="text-xs text-muted-foreground mt-0.5">Followers</p>

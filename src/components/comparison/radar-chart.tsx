@@ -23,7 +23,7 @@ export function RadarChart({ userA, userB }: RadarChartProps) {
   ];
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6 flex flex-col items-center">
+    <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6 flex flex-col items-center">
       <h3 className="text-xl font-bold mb-6">Developer Capabilities Shape</h3>
       <div className="h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">

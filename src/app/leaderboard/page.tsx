@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useLeaderboard } from '@/hooks/use-leaderboard';
 import {
   Search,
@@ -11,10 +12,13 @@ import {
   FileJson,
   FileSpreadsheet,
   AlertTriangle,
+  GitCompare,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import Image from 'next/image';
 import { formatNumber } from '@/utils/format';
+import { buildComparePath, MAX_COMPARE_SELECTION } from '@/lib/leaderboard-actions';
 import {
   downloadTextFile,
   leaderboardExportFilename,
@@ -29,6 +33,7 @@ type ConfirmAction =
 const SORT_FIELDS = ['score', 'stars', 'followers', 'contributions'] as const;
 
 export default function LeaderboardPage() {
+  const router = useRouter();
   const {
     entries,
     savedEntries,
@@ -40,12 +45,22 @@ export default function LeaderboardPage() {
     toggleSortDirection,
     searchQuery,
     setSearchQuery,
+    selectedUsers,
+    toggleSelection,
+    clearSelection,
+    refreshEntry,
+    refreshAll,
+    refreshingUsers,
+    refreshErrors,
+    refreshAllActive,
+    statusMessage,
     total,
   } = useLeaderboard();
 
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const hasSavedEntries = total > 0;
   const hasSearchMiss = hasSavedEntries && entries.length === 0 && searchQuery.length > 0;
+  const comparePath = buildComparePath(selectedUsers);
 
   const handleSortSelect = (field: (typeof SORT_FIELDS)[number]) => {
     if (sortBy === field) {
@@ -98,9 +113,9 @@ export default function LeaderboardPage() {
       </div>
 
       {/* Filter, sort, and export actions */}
-      <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-4 mb-8 space-y-4">
+      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-4 mb-8 space-y-4">
         <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
-          <div className="relative flex items-center bg-card/50 border border-white/10 rounded-xl px-4 py-2 w-full lg:max-w-xs">
+          <div className="relative flex items-center bg-card/50 border border-border dark:border-white/10 rounded-xl px-4 py-2 w-full lg:max-w-xs">
             <Search className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
             <input
               type="text"
@@ -114,7 +129,7 @@ export default function LeaderboardPage() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="ml-2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-white/10 transition-colors"
+                className="ml-2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors"
                 aria-label="Clear search"
               >
                 <X className="h-3.5 w-3.5" />
@@ -125,9 +140,38 @@ export default function LeaderboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => {
+                if (comparePath) router.push(comparePath);
+              }}
+              disabled={!comparePath}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              Compare selected ({selectedUsers.length}/{MAX_COMPARE_SELECTION})
+            </button>
+            {selectedUsers.length > 0 && (
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-border dark:border-white/10 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Clear selection
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void refreshAll()}
+              disabled={!hasSavedEntries || refreshAllActive}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-foreground hover:bg-muted dark:hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshAllActive ? 'animate-spin' : ''}`} />
+              {refreshAllActive ? 'Refreshing…' : 'Refresh all'}
+            </button>
+            <button
+              type="button"
               onClick={() => handleExport('csv')}
               disabled={!hasSavedEntries}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-foreground hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-foreground hover:bg-muted dark:hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
               Export CSV
@@ -136,7 +180,7 @@ export default function LeaderboardPage() {
               type="button"
               onClick={() => handleExport('json')}
               disabled={!hasSavedEntries}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-foreground hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-foreground hover:bg-muted dark:hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <FileJson className="h-3.5 w-3.5 text-indigo-400" />
               Export JSON
@@ -165,7 +209,7 @@ export default function LeaderboardPage() {
                 className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all ${
                   sortBy === field
                     ? 'border-indigo-500/30 bg-indigo-500/15 text-indigo-400'
-                    : 'border-white/5 bg-white/5 text-muted-foreground hover:bg-white/10'
+                    : 'border-border/60 dark:border-white/5 bg-muted/60 dark:bg-white/5 text-muted-foreground hover:bg-muted dark:hover:bg-white/10'
                 }`}
               >
                 <span className="capitalize">{field}</span>
@@ -196,18 +240,22 @@ export default function LeaderboardPage() {
           <p className="text-xs text-muted-foreground">
             Showing {entries.length} of {total} saved {total === 1 ? 'profile' : 'profiles'}
             {searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ''}.
+            Select any {MAX_COMPARE_SELECTION} rows to launch a side-by-side comparison.
           </p>
         )}
+        <p className="text-xs text-muted-foreground min-h-[1rem]" role="status" aria-live="polite">
+          {statusMessage}
+        </p>
       </div>
 
       {!hasSavedEntries ? (
-        <div className="rounded-2xl border border-white/5 bg-card/20 py-20 text-center text-muted-foreground">
+        <div className="rounded-2xl border border-border/60 dark:border-white/5 bg-card/20 py-20 text-center text-muted-foreground">
           <Trophy className="h-12 w-12 mx-auto mb-4 opacity-25" />
           <p className="font-semibold mb-1">Leaderboard is empty</p>
           <p className="text-sm">Run a profile comparison or user analysis to populate entries.</p>
         </div>
       ) : hasSearchMiss ? (
-        <div className="rounded-2xl border border-white/10 bg-card/20 py-16 px-6 text-center">
+        <div className="rounded-2xl border border-border dark:border-white/10 bg-card/20 py-16 px-6 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500/10 border border-indigo-500/20">
             <Search className="h-6 w-6 text-indigo-400" />
           </div>
@@ -224,51 +272,97 @@ export default function LeaderboardPage() {
           </button>
         </div>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md overflow-hidden">
+        <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-white/10 bg-white/5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  <th className="py-4 px-6 w-16 text-center">Rank</th>
+                <tr className="border-b border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <th className="py-4 px-3 w-12 text-center">
+                    <span className="sr-only">Select for comparison</span>
+                  </th>
+                  <th className="py-4 px-4 w-16 text-center">Rank</th>
                   <th className="py-4 px-6">Developer</th>
                   <th className="py-4 px-6 text-center">Dev Score</th>
                   <th className="py-4 px-6 text-center">Stars</th>
                   <th className="py-4 px-6 text-center">Followers</th>
                   <th className="py-4 px-6 text-center">Activity</th>
-                  <th className="py-4 px-6 w-16 text-center">Actions</th>
+                  <th className="py-4 px-4 w-28 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
-                {entries.map((entry, idx) => (
-                  <tr key={entry.username} className="hover:bg-white/5 transition-colors">
-                    <td className="py-4 px-6 text-center font-bold text-muted-foreground">{idx + 1}</td>
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="relative h-9 w-9 rounded-full overflow-hidden border border-white/10">
-                          <Image src={entry.avatarUrl} alt={entry.username} fill className="object-cover" />
+              <tbody className="divide-y divide-border/60 dark:divide-white/5">
+                {entries.map((entry, idx) => {
+                  const isSelected = selectedUsers.some(
+                    (u) => u.toLowerCase() === entry.username.toLowerCase(),
+                  );
+                  const selectionDisabled =
+                    !isSelected && selectedUsers.length >= MAX_COMPARE_SELECTION;
+                  const isRefreshing = Boolean(refreshingUsers[entry.username]);
+                  const rowError = refreshErrors[entry.username];
+                  return (
+                    <tr key={entry.username} className="hover:bg-muted/60 dark:hover:bg-white/5 transition-colors">
+                      <td className="py-4 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={selectionDisabled}
+                          onChange={() => toggleSelection(entry.username)}
+                          aria-label={`Select @${entry.username} for comparison`}
+                          title={
+                            selectionDisabled
+                              ? `Maximum ${MAX_COMPARE_SELECTION} developers selected`
+                              : `Select @${entry.username} for comparison`
+                          }
+                          className="h-4 w-4 accent-indigo-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                        />
+                      </td>
+                      <td className="py-4 px-4 text-center font-bold text-muted-foreground">{idx + 1}</td>
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="relative h-9 w-9 rounded-full overflow-hidden border border-border dark:border-white/10 shrink-0">
+                            <Image src={entry.avatarUrl} alt={entry.username} fill className="object-cover" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-bold text-foreground hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors">
+                              @{entry.username}
+                            </span>
+                            {rowError && (
+                              <p className="text-xs text-red-600 dark:text-red-400 mt-0.5" role="alert">
+                                {rowError}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <span className="font-bold text-foreground hover:text-indigo-400 transition-colors">
-                          @{entry.username}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 text-center font-extrabold text-indigo-400">{entry.score}</td>
-                    <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.stars)}</td>
-                    <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.followers)}</td>
-                    <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.contributions)}</td>
-                    <td className="py-4 px-6 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmAction({ type: 'remove', username: entry.username })}
-                        className="p-1.5 rounded-lg text-red-400/70 hover:text-red-400 hover:bg-red-400/10 transition-colors"
-                        title={`Remove @${entry.username} from leaderboard`}
-                        aria-label={`Remove @${entry.username} from leaderboard`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-4 px-6 text-center font-extrabold text-indigo-700 dark:text-indigo-300">{entry.score}</td>
+                      <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.stars)}</td>
+                      <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.followers)}</td>
+                      <td className="py-4 px-6 text-center text-sm font-semibold">{formatNumber(entry.contributions)}</td>
+                      <td className="py-4 px-4 text-center">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isRefreshing || refreshAllActive}
+                            onClick={() => void refreshEntry(entry.username)}
+                            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={`Refresh @${entry.username}`}
+                            aria-label={`Refresh @${entry.username}`}
+                          >
+                            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmAction({ type: 'remove', username: entry.username })}
+                            className="p-1.5 rounded-lg text-red-500/80 dark:text-red-400/70 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                            title={`Remove @${entry.username} from leaderboard`}
+                            aria-label={`Remove @${entry.username} from leaderboard`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -352,7 +446,7 @@ function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-card shadow-2xl shadow-black/40 p-6 animate-fade-in"
+        className="w-full max-w-md rounded-2xl border border-border dark:border-white/10 bg-card shadow-2xl shadow-black/40 p-6 animate-fade-in"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3 mb-4">
@@ -376,7 +470,7 @@ function ConfirmDialog({
             ref={cancelRef}
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold hover:bg-white/10 transition-colors"
+            className="inline-flex items-center justify-center rounded-lg border border-border dark:border-white/10 bg-muted/60 dark:bg-white/5 px-4 py-2 text-sm font-semibold hover:bg-muted dark:hover:bg-white/10 transition-colors"
           >
             Cancel
           </button>

@@ -1,13 +1,10 @@
-// Run with `npm test` (node:test; Node strips the types from the .ts import).
-// A full Vitest suite is tracked separately in #22.
-import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   GITHUB_REQUEST_TIMEOUT_MS,
   fetchGitHubWithTimeout,
   getRateLimitError,
-} from './github-request.ts';
+} from './github-request';
 
 const NOW = Date.parse('2026-12-19T00:00:00.000Z');
 const originalFetch = globalThis.fetch;
@@ -23,8 +20,7 @@ describe('getRateLimitError', () => {
       new Headers({ 'retry-after': '60' }),
       NOW
     );
-    assert.equal(
-      error?.message,
+    expect(error?.message).toBe(
       'Rate limited. Resets at 2026-12-19T00:01:00.000Z'
     );
   });
@@ -36,8 +32,7 @@ describe('getRateLimitError', () => {
       new Headers({ 'x-ratelimit-reset': reset }),
       NOW
     );
-    assert.equal(
-      error?.message,
+    expect(error?.message).toBe(
       'Rate limited. Resets at 2026-12-19T00:05:00.000Z'
     );
   });
@@ -51,8 +46,7 @@ describe('getRateLimitError', () => {
       }),
       NOW
     );
-    assert.equal(
-      error?.message,
+    expect(error?.message).toBe(
       'Rate limited. Resets at 2026-12-19T00:00:30.000Z'
     );
   });
@@ -63,15 +57,14 @@ describe('getRateLimitError', () => {
       new Headers({ 'retry-after': 'Sat, 19 Dec 2026 00:02:00 GMT' }),
       NOW
     );
-    assert.equal(
-      error?.message,
+    expect(error?.message).toBe(
       'Rate limited. Resets at 2026-12-19T00:02:00.000Z'
     );
   });
 
   it('still reports a 429 with no timing headers', () => {
     const error = getRateLimitError(429, new Headers(), NOW);
-    assert.equal(error?.message, 'Rate limited. Resets at unknown');
+    expect(error?.message).toBe('Rate limited. Resets at unknown');
   });
 
   it('ignores malformed timing headers instead of printing Invalid Date', () => {
@@ -80,7 +73,7 @@ describe('getRateLimitError', () => {
       new Headers({ 'retry-after': 'soon', 'x-ratelimit-reset': 'never' }),
       NOW
     );
-    assert.equal(error?.message, 'Rate limited. Resets at unknown');
+    expect(error?.message).toBe('Rate limited. Resets at unknown');
   });
 
   it('treats 403 with no quota remaining as a primary rate limit', () => {
@@ -92,8 +85,7 @@ describe('getRateLimitError', () => {
       }),
       NOW
     );
-    assert.equal(
-      error?.message,
+    expect(error?.message).toBe(
       'Rate limited. Resets at 2026-12-19T00:02:00.000Z'
     );
   });
@@ -104,8 +96,7 @@ describe('getRateLimitError', () => {
       new Headers({ 'retry-after': '45', 'x-ratelimit-remaining': '59' }),
       NOW
     );
-    assert.equal(
-      error?.message,
+    expect(error?.message).toBe(
       'Rate limited. Resets at 2026-12-19T00:00:45.000Z'
     );
   });
@@ -116,7 +107,7 @@ describe('getRateLimitError', () => {
       new Headers({ 'x-ratelimit-remaining': '59' }),
       NOW
     );
-    assert.equal(error, null);
+    expect(error).toBeNull();
   });
 
   it('does not throw on absurd timing headers', () => {
@@ -130,7 +121,7 @@ describe('getRateLimitError', () => {
       }),
       NOW
     );
-    assert.equal(error?.message, 'Rate limited. Resets at unknown');
+    expect(error?.message).toBe('Rate limited. Resets at unknown');
   });
 
   it('rejects non-integer retry-after values', () => {
@@ -140,23 +131,22 @@ describe('getRateLimitError', () => {
         new Headers({ 'retry-after': value }),
         NOW
       );
-      assert.equal(error?.message, 'Rate limited. Resets at unknown', value);
+      expect(error?.message, value).toBe('Rate limited. Resets at unknown');
     }
   });
 
   it('ignores other error statuses', () => {
-    assert.equal(getRateLimitError(404, new Headers(), NOW), null);
-    assert.equal(
-      getRateLimitError(500, new Headers({ 'retry-after': '5' }), NOW),
-      null
-    );
+    expect(getRateLimitError(404, new Headers(), NOW)).toBeNull();
+    expect(
+      getRateLimitError(500, new Headers({ 'retry-after': '5' }), NOW)
+    ).toBeNull();
   });
 });
 
 describe('fetchGitHubWithTimeout', () => {
   it('passes an abort signal and the caller options through', async () => {
-    let seenInit;
-    globalThis.fetch = async (url, init) => {
+    let seenInit: RequestInit | undefined;
+    globalThis.fetch = async (_url, init) => {
       seenInit = init;
       return new Response('{}', { status: 200 });
     };
@@ -165,33 +155,43 @@ describe('fetchGitHubWithTimeout', () => {
       headers: { Accept: 'application/vnd.github.v3+json' },
     });
 
-    assert.equal(res.status, 200);
-    assert.ok(seenInit.signal instanceof AbortSignal);
-    assert.equal(seenInit.headers.Accept, 'application/vnd.github.v3+json');
-    assert.equal(GITHUB_REQUEST_TIMEOUT_MS, 10_000);
+    expect(res.status).toBe(200);
+    expect(seenInit?.signal).toBeInstanceOf(AbortSignal);
+    expect(seenInit?.headers).toEqual({
+      Accept: 'application/vnd.github.v3+json',
+    });
+    expect(GITHUB_REQUEST_TIMEOUT_MS).toBe(10_000);
   });
 
   it('turns an upstream stall into a clear timeout error', async () => {
-    globalThis.fetch = (url, init) =>
-      new Promise((resolve, reject) => {
-        init.signal.addEventListener('abort', () =>
-          reject(init.signal.reason)
-        );
+    globalThis.fetch = (_url, init) => {
+      const signal = init?.signal;
+      if (!signal) return Promise.reject(new Error('missing abort signal'));
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason));
       });
+    };
 
-    await assert.rejects(
-      fetchGitHubWithTimeout('https://api.github.com/users/x', {}, 20),
-      /GitHub API request timed out after 0\.02s/
-    );
+    // AbortSignal.timeout() uses an unref'd timer in Node, so keep the event
+    // loop alive until the mock fetch rejects.
+    const keepAlive = setTimeout(() => {}, 250);
+    try {
+      await expect(
+        fetchGitHubWithTimeout('https://api.github.com/users/x', {}, 20)
+      ).rejects.toThrow(/GitHub API request timed out after 0\.02s/);
+    } finally {
+      clearTimeout(keepAlive);
+    }
   });
 
   it('keeps a caller abort as an abort, not a timeout', async () => {
-    globalThis.fetch = (url, init) =>
-      new Promise((resolve, reject) => {
-        init.signal.addEventListener('abort', () =>
-          reject(init.signal.reason)
-        );
+    globalThis.fetch = (_url, init) => {
+      const signal = init?.signal;
+      if (!signal) return Promise.reject(new Error('missing abort signal'));
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason));
       });
+    };
 
     const caller = new AbortController();
     const pending = fetchGitHubWithTimeout(
@@ -200,11 +200,14 @@ describe('fetchGitHubWithTimeout', () => {
       60_000
     );
     caller.abort();
-    await assert.rejects(pending, (error) => {
-      assert.equal(error.name, 'AbortError');
-      assert.doesNotMatch(error.message, /timed out/);
-      return true;
-    });
+    let caught: unknown;
+    try {
+      await pending;
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ name: 'AbortError' });
+    expect((caught as Error).message).not.toMatch(/timed out/);
   });
 
   it('rethrows non-timeout network errors unchanged', async () => {
@@ -212,9 +215,8 @@ describe('fetchGitHubWithTimeout', () => {
       throw new TypeError('fetch failed');
     };
 
-    await assert.rejects(
-      fetchGitHubWithTimeout('https://api.github.com/users/x'),
-      /fetch failed/
-    );
+    await expect(
+      fetchGitHubWithTimeout('https://api.github.com/users/x')
+    ).rejects.toThrow(/fetch failed/);
   });
 });

@@ -7,12 +7,22 @@ interface StatsComparisonProps {
 }
 
 const metricDescriptions: Record<string, string> = {
+  Followers:
+    'The total number of GitHub users who follow this user.',
   'Public Repositories':
     'The total number of public repositories owned by this GitHub user.',
   'Total Stars':
     'The total number of stars received across all public repositories.',
+  'Total Forks':
+    'The total number of forks made from this user\'s public repositories.',
+  Contributions:
+    'The total number of contributions recorded for this GitHub user.',
   'Max Streak':
     'The longest consecutive streak of days with recorded contributions.',
+  'Pull Requests':
+    'The total number of pull requests opened by this GitHub user.',
+  'Issues Created':
+    'The total number of issues opened by this GitHub user.',
 };
 
 export function StatsComparison({ result }: StatsComparisonProps) {
@@ -24,14 +34,14 @@ export function StatsComparison({ result }: StatsComparisonProps) {
     { label: 'Total Stars', valueA: userA.stats.totalStars, valueB: userB.stats.totalStars },
     { label: 'Total Forks', valueA: userA.stats.totalForks, valueB: userB.stats.totalForks },
     { label: 'Contributions', valueA: userA.stats.totalContributions, valueB: userB.stats.totalContributions },
-    { label: 'Max Streak', valueA: userA.stats.contributionStreak, valueB: userB.stats.contributionStreak, format: 'days' },
+    { label: 'Max Streak', valueA: userA.stats.longestStreak, valueB: userB.stats.longestStreak, format: 'days' },
     { label: 'Pull Requests', valueA: userA.stats.totalPRs, valueB: userB.stats.totalPRs },
     { label: 'Issues Created', valueA: userA.stats.totalIssues, valueB: userB.stats.totalIssues },
   ];
 
   return (
     <Tooltip.Provider delayDuration={300}>
-      <div className="rounded-2xl border border-white/10 bg-card/30 backdrop-blur-md p-6">
+      <div className="rounded-2xl border border-border dark:border-white/10 bg-card/30 backdrop-blur-md p-6">
         <h3 className="text-xl font-bold mb-6">
           Head-to-Head Comparison
         </h3>
@@ -82,7 +92,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                           side="top"
                           align="center"
                           sideOffset={6}
-                          className="z-50 max-w-xs rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl"
+                          className="z-50 max-w-xs rounded-lg border border-border dark:border-white/10 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl"
                         >
                           {description}
                           <Tooltip.Arrow className="fill-slate-900" />
@@ -106,7 +116,7 @@ export function StatsComparison({ result }: StatsComparisonProps) {
                   </span>
                 </div>
 
-                <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-white/5 flex">
+                <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted/60 dark:bg-white/5 flex">
                   <div
                     className="h-full transition-all duration-500 bg-gradient-to-r from-indigo-600 to-indigo-500"
                     style={{ width: `${pctA}%` }}

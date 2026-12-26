@@ -39,9 +39,9 @@ export function FeatureShowcase() {
       {features.map((feature, i) => (
         <div
           key={i}
-          className="relative group rounded-2xl border border-white/5 bg-card/30 backdrop-blur-sm p-6 hover:border-white/10 transition-all duration-300 hover:-translate-y-1 hover:bg-card/50"
+          className="relative group rounded-2xl border border-border/60 dark:border-white/5 bg-card/30 backdrop-blur-sm p-6 hover:border-slate-300 dark:hover:border-white/10 transition-all duration-300 hover:-translate-y-1 hover:bg-card/50"
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/5 mb-4 group-hover:bg-white/10 transition-colors">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted/60 dark:bg-white/5 mb-4 group-hover:bg-muted dark:group-hover:bg-muted dark:hover:bg-white/10 transition-colors">
             {feature.icon}
           </div>
           <h3 className="text-lg font-semibold mb-2">{feature.title}</h3>

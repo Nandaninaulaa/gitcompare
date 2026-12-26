@@ -1,5 +1,6 @@
-﻿const CACHE_TTL_SECONDS = 300;
-const CACHE_VERSION = 'v1';
+const CACHE_TTL_SECONDS = 300;
+const CACHE_VERSION = 'v2';
+const REDIS_TIMEOUT_MS = 2_000;
 
 function getRedisConfig() {
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -23,20 +24,30 @@ async function redisCommand(command: string[]): Promise<unknown> {
       },
       body: JSON.stringify(command),
       cache: 'no-store',
+      signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.warn(
+        `Redis cache request failed with status ${response.status}; continuing without cache.`
+      );
+      return null;
+    }
 
     const data = await response.json();
-    return data.result ?? null;
-  } catch {
+    return data?.result ?? null;
+  } catch (error) {
     // Cache failures must never prevent GitHub API requests.
+    console.warn(
+      'Redis cache request failed; continuing without cache.',
+      error instanceof Error ? error.name : 'Unknown error'
+    );
     return null;
   }
 }
 
 export function getProfileCacheKey(username: string): string {
-  const scope = process.env.GITHUB_TOKEN ? 'authenticated' : 'anonymous';
+  const scope = process.env.GITHUB_TOKEN?.trim() ? 'authenticated' : 'anonymous';
   const normalizedUsername = username.trim().toLowerCase();
 
   return `gitcompare:profile:${CACHE_VERSION}:${scope}:${encodeURIComponent(normalizedUsername)}`;

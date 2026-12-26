@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
@@ -110,13 +112,23 @@ body {
 
 /* Glassmorphism custom classes */
 .glass {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(15, 23, 42, 0.03);
   backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.dark .glass {
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .glass-indigo {
-  background: rgba(99, 102, 241, 0.05);
+  background: rgba(79, 70, 229, 0.06);
   backdrop-filter: blur(12px);
+  border: 1px solid rgba(79, 70, 229, 0.16);
+}
+
+.dark .glass-indigo {
+  background: rgba(99, 102, 241, 0.05);
   border: 1px solid rgba(99, 102, 241, 0.1);
 }

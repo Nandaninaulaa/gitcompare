@@ -1,9 +1,14 @@
 export function formatNumber(num: number): string {
-  if (num >= 1_000_000) {
-    return (num / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (!Number.isFinite(num)) {
+    return String(num);
   }
-  if (num >= 1_000) {
-    return (num / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  if (abs >= 999_950) {
+    return sign + (abs / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
+  }
+  if (abs >= 1_000) {
+    return sign + (abs / 1_000).toFixed(1).replace(/\.0$/, '') + 'K';
   }
   return num.toLocaleString();
 }

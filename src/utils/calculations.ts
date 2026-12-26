@@ -1,9 +1,16 @@
 import { UserProfile, UserStats } from '@/types/comparison';
 import { DeveloperScore, AchievementBadge } from '@/types/analytics';
 import { GitHubRepo, LanguageBreakdown, ContributionsCollection } from '@/types/github';
-import { BADGE_DEFINITIONS, LANGUAGE_COLORS } from './constants';
+import { BADGE_DEFINITIONS, LANGUAGE_COLORS, SCORE_WEIGHTS } from './constants';
+import { getRepoScanInfo } from './repository-highlights';
 
-export function calculateUserStats(repos: GitHubRepo[], contributions: ContributionsCollection | null, streak: number): UserStats {
+export function calculateUserStats(
+  repos: GitHubRepo[],
+  contributions: ContributionsCollection | null,
+  streak: number,
+  longestStreak: number = streak,
+  publicRepos?: number,
+): UserStats {
   const totalStars = repos.reduce((sum, r) => sum + r.stargazers_count, 0);
   const totalForks = repos.reduce((sum, r) => sum + r.forks_count, 0);
   const totalWatchers = repos.reduce((sum, r) => sum + r.watchers_count, 0);
@@ -21,9 +28,11 @@ export function calculateUserStats(repos: GitHubRepo[], contributions: Contribut
     accountAgeDays: 0, // Will be set by caller
     totalContributions: contributions?.contributionCalendar.totalContributions ?? 0,
     contributionStreak: streak,
+    longestStreak,
     totalPRs: contributions?.totalPullRequestContributions ?? 0,
     totalIssues: contributions?.totalIssueContributions ?? 0,
     reposContributedTo: contributions?.totalRepositoryContributions ?? 0,
+    ...getRepoScanInfo(repos.length, publicRepos),
   };
 }
 
@@ -46,6 +55,7 @@ export function calculateLanguageBreakdown(repos: GitHubRepo[]): LanguageBreakdo
     .map(([name, count]) => ({
       name,
       bytes: count,
+      count,
       percentage: Math.round((count / total) * 1000) / 10,
       color: LANGUAGE_COLORS[name] || LANGUAGE_COLORS.default,
     }))
@@ -64,7 +74,12 @@ export function calculateDeveloperScore(profile: UserProfile): DeveloperScore {
   const growth = Math.min(100, (profile.user.public_repos / 20) * 40 + (stats.reposContributedTo / 10) * 60);
   
   const overall = Math.round(
-    code * 0.25 + community * 0.15 + consistency * 0.25 + diversity * 0.1 + impact * 0.15 + growth * 0.1
+    code * SCORE_WEIGHTS.code +
+      community * SCORE_WEIGHTS.community +
+      consistency * SCORE_WEIGHTS.consistency +
+      diversity * SCORE_WEIGHTS.diversity +
+      impact * SCORE_WEIGHTS.impact +
+      growth * SCORE_WEIGHTS.growth
   );
   
   return {
