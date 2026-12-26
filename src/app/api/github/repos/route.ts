@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { githubCacheHeaders } from '@/lib/github-cache-headers';
 import { getRepoDetails, getRepoLanguages, getRepoContributors } from '@/lib/github-api';
 
 export async function GET(request: NextRequest) {
@@ -8,7 +9,7 @@ export async function GET(request: NextRequest) {
   if (!repo || !repo.includes('/')) {
     return NextResponse.json(
       { error: 'Repository parameter is required in owner/repo format' },
-      { status: 400 }
+      { status: 400, headers: githubCacheHeaders(400) }
     );
   }
 
@@ -31,6 +32,6 @@ export async function GET(request: NextRequest) {
     console.error('Repo fetch error:', error);
     const message = error instanceof Error ? error.message : 'Failed to fetch repository';
     const status = message.includes('Not found') ? 404 : message.includes('Rate limited') ? 429 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: message }, { status, headers: githubCacheHeaders(status) });
   }
 }
